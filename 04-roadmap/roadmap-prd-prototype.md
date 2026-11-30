@@ -71,12 +71,120 @@ _____
 
 ## PRD snippets
 
-_The key elements of your simplified PRD._
+**Title:** Driver Alert Notifications v1: push on route change (B6) · **Author:** Me (Product Manager, Velocity) · **Status:** Draft · **Target:** High-Fidelity Prototype
+
+### 1. The Big Picture
+
+**Vision.** Every route reassignment reaches the driver's phone in under 2 minutes, and the dispatcher can see that it did, so the WhatsApp group stops being the system of record.
+
+**Press Release.**
+
+*Velocity pilot, 3 accounts.* Night-shift dispatchers at mid-size 3PLs have worked around the platform for years: "I reassign a route and the driver doesn't see it for ten, fifteen minutes. By then they've driven the wrong way. We keep a WhatsApp group as the real system." (UXR-02; BUG-2044, Critical). Reassignments took 8 to 15 minutes to reach drivers, so dispatchers repeated every change in WhatsApp and then waited to learn whether anyone had seen it. That double entry is a large part of the 31 minutes a day each coordinator now loses to manual workarounds, up from about 9 minutes two years ago.
+
+Now, when a dispatcher confirms a reassignment, the driver's phone gets an alert that says what changed ("Route 22 · 9 stops, was Route 14"), and one tap opens the new route. The dispatcher's confirmation shows Sent, Delivered and Seen with timestamps, so there is nothing left to check in WhatsApp. The pilot's goal is to cut daily manual-workaround time from 31 to about 20 minutes (−35%).
+
+**Success Metrics.**
+- **Primary (M3):** Daily manual-workaround time per coordinator, 31 → 20 min (−35%), 90-day window, weekly readout. Leading indicator for this feature: median reassignment-to-Seen under 2 min, from 8 to 15 min today.
+- **Guardrail (M3):** Live Dispatch Board usage must stay at 91% or above. The Route Optimizer (85%) and Core Dispatch CSAT (4.1) are also checked in the weekly readout; any guardrail drop is a kill signal.
+
+### 2. The Details
+
+**User Stories.**
+
+1. *As a night-shift dispatcher, I want the driver's phone alerted the moment I confirm a reassignment, so that the driver changes course before driving the wrong way.*
+   - AC: one push per confirmed reassignment, sent within 10 s.
+   - AC: the push shows the new route and stop count.
+   - AC: I need 3 or fewer clicks (driver, route, confirm).
+2. *As a night-shift dispatcher, I want to see Delivered and Seen with timestamps in the reassignment confirmation, so that I stop texting the WhatsApp group to check.*
+   - AC: states appear in the order Sent, Delivered, Seen, each with an hh:mm:ss timestamp.
+   - AC: Seen appears only after a real device open, never from a timeout.
+   - AC: the Live Dispatch Board layout does not change.
+3. *As a driver on a route, I want the alert to tell me what changed at a glance and open the new route in one tap, so that I don't stop to call the office.*
+   - AC: alert text is "Route 22 · 9 stops" plus the previous route.
+   - AC: one tap on the alert opens the updated route.
+
+**Screens to Build (exactly 3).**
+
+1. **Entry point: Reassign a route (dispatcher).**
+   - Driver radio list (4 mock drivers, each with current route and stop count).
+   - New-route radio list (3 mock routes with stop counts).
+   - Live summary line ("Reassign Route 22 (9 stops) to Dana R., currently on Route 14").
+   - "Confirm reassignment" button, disabled until both choices are made and differ.
+   - Prototype-only control: simulate the driver's device being offline.
+2. **Feature core: Reassignment status plus driver phone.**
+   - Live "time since you confirmed" timer.
+   - Three-row status stepper (Sent, Delivered, Seen) with hh:mm:ss timestamps.
+   - Status banner: waiting, delivered, not seen after 2 minutes, or not delivered.
+   - Driver phone mock showing the push ("Route changed: Route 22 · 9 stops, was Route 14") and an "Open route" button.
+   - Retry button (failed path) and a prototype-only "Fast-forward 2 minutes" control.
+3. **Success / confirmation: Confirmed on the device.**
+   - Success banner naming the driver, route and Seen time.
+   - Time to Seen, shown against the under-2:00 target and the 8 to 15 minute baseline, with a plain-text "target met / missed" line.
+   - Event log (Sent, Delivered, Seen with times).
+   - "Reassign another route" button.
+
+**Functional Requirements** (all from MUST HAVE).
+
+1. Confirming a reassignment sends exactly one push to the assigned driver, delivered within 10 s (p95).
+2. 100% of pushes show the new route name and stop count; tapping opens the updated route in 1 tap.
+3. The confirmation shows Sent, Delivered and Seen in that order, each with an hh:mm:ss timestamp, updating within 2 s of the event.
+4. A live elapsed timer runs from confirmation; at 2:00 without Seen the status shows "Not seen after 2 minutes" (display only, no re-alert).
+5. Seen is set only by a device open event. A timeout can never produce Seen.
+6. Status is shown inside the reassignment confirmation; the Live Dispatch Board layout has 0 changes.
+7. A route change is saved even when the push fails; the dispatcher sees "Not delivered" within 10 s.
+8. Reassign, confirm and see status takes 3 clicks or fewer, and Confirm is blocked when the chosen route equals the driver's current route.
+
+**Smart Behaviors.**
+
+| Situation | Outcome |
+|---|---|
+| Dispatcher confirms; driver device online | Push sent; status moves Sent → Delivered within 10 s |
+| Driver taps the alert | Status shows Seen with timestamp; success screen available |
+| Delivered but not Seen at 2:00 | Amber "Not seen after 2 minutes" banner; no auto re-alert (Could Have) |
+| Driver device offline or push fails | "Not delivered" banner; route change still saved; Retry offered |
+| Dispatcher picks the driver's current route | Confirm disabled; message "already on this route" |
+| Route record missing stop count | Push reads "Route changed. Open app"; no stop count guessed |
+| Second reassignment to the same driver before the first is Seen | Latest wins; earlier one marked Superseded |
+
+**Technical Constraints (what not to build).**
+- No external APIs: no real push service, SMS or WhatsApp. The push is simulated in the page.
+- No login or accounts.
+- useState only: all state is in-memory and resets on reload; no database, localStorage or backend.
+- No Live Dispatch Board redesign, no compliance-flag alerts, no AI-generated text.
+
+### 3. The Logistics
+
+**Features Out** (from WON'T HAVE; none built in the prototype).
+- Quiet-hours settings
+- Driver-side history of recent route changes
+- Compliance-flag alerts (deferred to B1 full)
+- Side-bar conversations feature
+- Fixing board status staleness (UXR-09; BUG-2072), which needs its own backlog item
+- ETA recalculation after reassignment (overlaps B7)
+- Per-driver notification preferences, manager-level alert analytics and AI-written summaries
+
+Should and Could items are also not in the prototype: event logging, driver "Got it" tap, merged alerts, distinct sound or vibration, 2-minute re-alert, and SMS or WhatsApp channels. The no-external-APIs rule rules out the last of these in the prototype.
+
+**Edge Cases.**
+1. **Offline or failed push:** the route change is saved and "Not delivered" is shown; never a silent success.
+2. **Delivered but never opened:** after 2:00 the dispatcher sees "Not seen"; Seen is never assumed.
+3. **Same route or no change selected:** Confirm is blocked.
+4. **Second reassignment before the first is Seen:** the driver only ever gets the latest route; the earlier one is Superseded.
+5. **Safety / hallucination guard:** push text is built only from the route record (route name and stop count), never generated. If a field is missing the push says "Route changed. Open app" and the dispatcher sees "Details missing"; it does not guess. The confirm summary names the driver and route before sending, to prevent a wrong-driver alert.
+
+**Decision Log.**
+1. **Delivery status lives in the reassignment confirmation, not on the Live Dispatch Board.** It protects the 91% board-usage guardrail and keeps BUG-2072 out of scope. Cost: the dispatcher loses the status once they leave the confirmation.
+2. **Event logging is a Should, not a Must.** The pilot is measured by the CS lead's baseline and Week 4 time-study at the 3 accounts, so the first build stays small. Risk: without logged sent, delivered and seen times, per-reassignment lag can't be proven. Revisit if capacity allows in Week 2.
+
+**Evals** (3 targets).
+1. **Time-on-task:** median reassignment-to-Seen under 2:00 (from 8 to 15 min), p90 under 5:00, across at least 20 reassignments per pilot account. If event logging is not shipped, measure by CS lead observation.
+2. **Accuracy:** 100% of audited pushes (30 reassignments) show the correct route name and stop count, and 0 cases of Seen without a device open.
+3. **Safety triggers:** 100% of failed pushes show "Not delivered" to the dispatcher within 10 s, with 0 silent failures. The Live Dispatch Board usage guardrail holds at 91% or above.
 
 _____
 
 ## Wireframes / prototype
 
-_A visual or interactive model of your proposed solution._
+**Prototype:** `04-roadmap/prototype.html` (single file; open in a browser).
 
-_[screenshot or link to your prototype]_
+Demonstrates a dispatcher confirming a reassignment and watching Sent → Delivered → Seen with timestamps while the driver's phone gets the alert, including the offline and not-seen-after-2-minutes paths.
