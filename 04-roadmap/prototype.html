@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Velocity prototype: Driver Alert Notifications (B6 v1)</title>
+<style>
+:root{--bg:#ffffff;--fg:#1a1a1a;--mut:#454b54;--card:#f4f5f7;--bd:#8a919c;--chip:#e3e6ea;--pri-bg:#1d4ed8;--pri-fg:#ffffff;--ok-bg:#d1fae5;--ok-fg:#064e3b;--warn-bg:#fef3c7;--warn-fg:#78350f;--err-bg:#fee2e2;--err-fg:#7f1d1d;--lk:#1d4ed8}
+[data-theme=dark]{--bg:#12151a;--fg:#eceff4;--mut:#b9c1cd;--card:#1d222a;--bd:#7d8693;--chip:#2c333d;--pri-bg:#bfdbfe;--pri-fg:#0b1220;--ok-bg:#064e3b;--ok-fg:#d1fae5;--warn-bg:#78350f;--warn-fg:#fef3c7;--err-bg:#7f1d1d;--err-fg:#fee2e2;--lk:#93c5fd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header,main{max-width:980px;margin:0 auto;padding:14px 20px}
+header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+h1{font-size:1.3rem;margin:0}h2{font-size:1.1rem;margin:0 0 8px}h3{font-size:1rem;margin:0 0 6px}
+.sub{color:var(--mut);margin:2px 0 0;font-size:.9rem}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:8px 14px}
+button.pri{background:var(--pri-bg);color:var(--pri-fg);border-color:var(--pri-bg);font-weight:600}
+button:disabled{background:var(--chip);color:var(--mut);border-color:var(--bd);cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--lk);outline-offset:2px}
+.steps{display:flex;gap:8px;list-style:none;padding:0;margin:0 0 14px;flex-wrap:wrap}
+.steps li{padding:4px 12px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--mut);font-size:.85rem}
+.steps li.on{background:var(--pri-bg);color:var(--pri-fg);border-color:var(--pri-bg);font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+fieldset{border:1px solid var(--bd);border-radius:8px;margin:0 0 12px;padding:8px 12px}
+legend{font-weight:600;padding:0 6px}
+label.opt{display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer}
+.sum{background:var(--chip);border-radius:8px;padding:10px;margin:8px 0 12px;min-height:3em}
+.ctl{border:1px dashed var(--bd);border-radius:8px;padding:8px 12px;margin:0 0 12px;color:var(--mut);font-size:.9rem}
+.stepper{list-style:none;margin:0;padding:0}
+.stepper li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;margin-bottom:6px;background:var(--bg)}
+.stepper li.done{background:var(--ok-bg);color:var(--ok-fg)}
+.stepper li.fail{background:var(--err-bg);color:var(--err-fg)}
+.banner{padding:10px 12px;border-radius:8px;margin:8px 0;font-weight:600}
+.banner.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.banner.err{background:var(--err-bg);color:var(--err-fg)}
+.banner.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.timer{font-size:1.6rem;font-variant-numeric:tabular-nums;font-weight:700}
+.phone{border:2px solid var(--bd);border-radius:22px;padding:14px;background:var(--bg);max-width:320px;min-height:260px}
+.notif{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}
+.notif small{color:var(--mut)}
+.hidden{display:none}
+ul.log{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Driver Alert Notifications (v1: push on route change)</h1>
+    <p class="sub">Velocity prototype for the Fleet Dispatcher (night-shift coordinator). All data is mock and lives in memory; reloading resets it.</p>
+  </div>
+  <button id="theme" type="button" aria-pressed="false">Toggle dark mode</button>
+</header>
+<main>
+  <ol class="steps" aria-label="Prototype steps">
+    <li id="s1" class="on">1 Reassign</li><li id="s2">2 Confirmation</li><li id="s3">3 Result</li>
+  </ol>
+
+  <!-- SCREEN 1: entry point -->
+  <section id="screen1" class="card" aria-labelledby="h1a">
+    <h2 id="h1a">Reassign a route</h2>
+    <fieldset><legend>Driver</legend><div id="drivers"></div></fieldset>
+    <fieldset><legend>New route</legend><div id="routes"></div></fieldset>
+    <div class="sum" id="summary" aria-live="polite">Pick a driver and a new route.</div>
+    <div class="ctl"><label><input type="checkbox" id="offline"> Prototype control: simulate the driver's device being offline</label></div>
+    <button id="confirm" class="pri" type="button" disabled>Confirm reassignment</button>
+  </section>
+
+  <!-- SCREEN 2: feature core -->
+  <section id="screen2" class="hidden" aria-labelledby="h2a">
+    <div class="grid">
+      <div class="card">
+        <h2 id="h2a">Dispatcher view: reassignment status</h2>
+        <p id="s2sum" class="sub"></p>
+        <p class="sub">Time since you confirmed</p>
+        <div class="timer" id="elapsed">0:00</div>
+        <ol class="stepper" id="stepper"></ol>
+        <div id="status" role="status" aria-live="polite"></div>
+        <div class="ctl">Prototype controls:
+          <button id="ff" type="button">Fast-forward 2 minutes</button>
+        </div>
+        <button id="retry" type="button" class="hidden">Retry sending</button>
+        <button id="toResult" type="button" class="pri hidden">View confirmation</button>
+      </div>
+      <div class="card">
+        <h3>Driver's phone</h3>
+        <div class="phone" id="phone"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: success / confirmation -->
+  <section id="screen3" class="card hidden" aria-labelledby="h3a">
+    <h2 id="h3a">Reassignment confirmed on the driver's device</h2>
+    <div class="banner ok" id="resultMsg"></div>
+    <p><strong>Time to Seen:</strong> <span id="rTime"></span> &nbsp;|&nbsp; <strong>Target:</strong> under 2:00 &nbsp;|&nbsp; <strong>Today's baseline:</strong> 8 to 15 minutes</p>
+    <p id="rTarget"></p>
+    <h3>Event log (this session only)</h3>
+    <ul class="log" id="log"></ul>
+    <p class="sub">Seen only appears after the driver opens the alert on the device. It is never inferred from a timeout.</p>
+    <button id="again" class="pri" type="button">Reassign another route</button>
+  </section>
+</main>
+
+<script>
+(function(){
+  var DRIVERS=[{id:"d1",name:"Dana R.",route:"Route 14",stops:12},{id:"d2",name:"Marcus T.",route:"Route 9",stops:8},{id:"d3",name:"Priya S.",route:"Route 31",stops:10},{id:"d4",name:"Luis O.",route:"Route 5",stops:6}];
+  var ROUTES=[{id:"r22",name:"Route 22",stops:9},{id:"r17",name:"Route 17",stops:11},{id:"r40",name:"Route 40",stops:7}];
+  var TARGET=120;
+  var st;
+  function fresh(){return {driver:null,route:null,t0:0,offset:0,status:"idle",log:[],tDel:null,tSeen:null,timers:[],tick:null};}
+  st=fresh();
+  var $=function(id){return document.getElementById(id)};
+
+  function clock(ms){var d=new Date(ms);function p(n){return String(n).padStart(2,"0")}return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());}
+  function mmss(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+  function elapsed(){return (Date.now()-st.t0)/1000+st.offset;}
+  function stamp(sec){return clock(st.t0+sec*1000);}
+  function show(n){["screen1","screen2","screen3"].forEach(function(id,i){$(id).classList.toggle("hidden",i+1!==n);$("s"+(i+1)).classList.toggle("on",i+1===n);});}
+  function getDriver(){return DRIVERS.filter(function(d){return d.id===st.driver})[0];}
+  function getRoute(){return ROUTES.filter(function(r){return r.id===st.route})[0];}
+
+  /* Screen 1 */
+  function radios(el,list,name,fmt,onpick){
+    el.textContent="";
+    list.forEach(function(it){
+      var l=document.createElement("label");l.className="opt";
+      var i=document.createElement("input");i.type="radio";i.name=name;i.value=it.id;
+      i.addEventListener("change",function(){onpick(it.id)});
+      l.appendChild(i);l.appendChild(document.createTextNode(fmt(it)));el.appendChild(l);
+    });
+  }
+  function refresh1(){
+    var d=getDriver(),r=getRoute(),s=$("summary"),b=$("confirm");
+    if(!d||!r){s.textContent="Pick a driver and a new route.";b.disabled=true;return;}
+    if(d.route===r.name){s.textContent=d.name+" is already on "+r.name+". Pick a different route.";b.disabled=true;return;}
+    s.textContent="Reassign "+r.name+" ("+r.stops+" stops) to "+d.name+", currently on "+d.route+". The driver gets a push alert the moment you confirm.";
+    b.disabled=false;
+  }
+  radios($("drivers"),DRIVERS,"driver",function(d){return d.name+" (on "+d.route+", "+d.stops+" stops)"},function(id){st.driver=id;refresh1();});
+  radios($("routes"),ROUTES,"route",function(r){return r.name+" ("+r.stops+" stops)"},function(id){st.route=id;refresh1();});
+
+  /* Screen 2 */
+  function renderStepper(){
+    var ol=$("stepper");ol.textContent="";
+    function row(label,cls,txt){var li=document.createElement("li");li.className=cls;var a=document.createElement("span");a.textContent=label;var b=document.createElement("span");b.textContent=txt;li.appendChild(a);li.appendChild(b);ol.appendChild(li);}
+    row("Sent","done","✓ "+stamp(0));
+    if(st.status==="failed")row("Delivered","fail","✗ Not delivered");
+    else if(st.tDel!==null)row("Delivered","done","✓ "+stamp(st.tDel));
+    else row("Delivered","","○ Waiting");
+    if(st.tSeen!==null)row("Seen","done","✓ "+stamp(st.tSeen));
+    else row("Seen","","○ Waiting");
+  }
+  function renderStatus(){
+    var s=$("status");s.textContent="";
+    function b(cls,t){var d=document.createElement("div");d.className="banner "+cls;d.textContent=t;s.appendChild(d);}
+    if(st.status==="failed")b("err","Not delivered. The route change is saved, but the driver has not been alerted. Retry or call the driver.");
+    else if(st.status==="seen")b("ok","Seen by the driver at "+stamp(st.tSeen)+". No need to re-send in WhatsApp.");
+    else if(elapsed()>=TARGET)b("warn","Not seen after 2 minutes. Delivered does not mean read; consider calling the driver.");
+    else if(st.status==="delivered")b("ok","Delivered at "+stamp(st.tDel)+". Waiting for the driver to open it.");
+    else b("warn","Sending the alert…");
+    $("retry").classList.toggle("hidden",st.status!=="failed");
+    $("toResult").classList.toggle("hidden",st.status!=="seen");
+    $("ff").disabled=(st.status==="seen"||st.status==="failed");
+  }
+  function renderPhone(){
+    var p=$("phone"),d=getDriver(),r=getRoute();p.textContent="";
+    function el(tag,txt,cls){var e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;p.appendChild(e);return e;}
+    if(st.status==="seen"){
+      el("h3","Your route is now "+r.name);
+      el("p",r.stops+" stops. Updated at "+stamp(st.tSeen)+".");
+      return;
+    }
+    el("p","Driver: "+d.name,"sub");
+    if(st.tDel!==null){
+      var n=document.createElement("div");n.className="notif";
+      var t=document.createElement("strong");t.textContent="Route changed: "+r.name+" · "+r.stops+" stops";
+      var sm=document.createElement("div");var sS=document.createElement("small");sS.textContent="RouteLogic · was "+d.route;sm.appendChild(sS);
+      var btn=document.createElement("button");btn.type="button";btn.className="pri";btn.textContent="Open route";btn.addEventListener("click",openRoute);
+      n.appendChild(t);n.appendChild(sm);n.appendChild(btn);p.appendChild(n);
+    }else if(st.status==="failed"){el("p","Device offline. No alert received.");}
+    else el("p","No new notifications.");
+  }
+  function renderAll(){renderStepper();renderStatus();renderPhone();}
+  function tick(){
+    var e=elapsed();
+    if(st.status==="seen"||st.status==="failed"){$("elapsed").textContent=mmss(st.tSeen!==null?st.tSeen:e);}
+    else $("elapsed").textContent=mmss(e);
+    if((st.status==="sent"||st.status==="delivered")&&e>=TARGET)renderStatus();
+  }
+  function send(){
+    st.status="sent";renderAll();
+    st.timers.push(setTimeout(function(){
+      if($("offline").checked){st.status="failed";st.log.push({l:"Delivery failed (device offline)",s:elapsed()});}
+      else{st.status="delivered";st.tDel=elapsed();st.log.push({l:"Delivered",s:st.tDel});}
+      renderAll();
+    },1200));
+  }
+  function openRoute(){
+    if(st.status!=="delivered")return;
+    st.tSeen=elapsed();st.status="seen";st.log.push({l:"Seen (driver opened the route)",s:st.tSeen});
+    renderAll();tick();
+  }
+  $("confirm").addEventListener("click",function(){
+    var d=getDriver(),r=getRoute();
+    st.t0=Date.now();st.offset=0;st.status="idle";st.log=[{l:"Sent",s:0}];st.tDel=null;st.tSeen=null;
+    $("s2sum").textContent=r.name+" ("+r.stops+" stops) assigned to "+d.name+" (was "+d.route+").";
+    show(2);send();
+    if(st.tick)clearInterval(st.tick);st.tick=setInterval(tick,250);tick();
+  });
+  $("ff").addEventListener("click",function(){st.offset+=120;tick();renderStatus();});
+  $("retry").addEventListener("click",function(){
+    $("offline").checked=false;st.log.push({l:"Retry sent",s:elapsed()});send();
+  });
+  $("toResult").addEventListener("click",function(){
+    var d=getDriver(),r=getRoute(),ok=st.tSeen<=TARGET;
+    $("resultMsg").textContent=d.name+" opened "+r.name+" ("+r.stops+" stops) at "+stamp(st.tSeen)+". Confirmed on the device; no WhatsApp message needed.";
+    $("rTime").textContent=mmss(st.tSeen);
+    $("rTarget").textContent=ok?"Result: target met (under 2:00).":"Result: target missed (2:00 or more). Delivered is not Seen; this is the case the pilot must measure.";
+    var ul=$("log");ul.textContent="";
+    st.log.forEach(function(x){var li=document.createElement("li");li.textContent=x.l+" at "+stamp(x.s)+" (+"+mmss(x.s)+")";ul.appendChild(li);});
+    clearInterval(st.tick);show(3);
+  });
+  $("again").addEventListener("click",function(){
+    st.timers.forEach(clearTimeout);if(st.tick)clearInterval(st.tick);st=fresh();
+    document.querySelectorAll("input[type=radio]").forEach(function(i){i.checked=false});
+    $("offline").checked=false;refresh1();show(1);
+  });
+
+  /* Theme */
+  var root=document.documentElement,tb=$("theme");
+  function setTheme(d){root.setAttribute("data-theme",d?"dark":"light");tb.setAttribute("aria-pressed",String(d));}
+  setTheme(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
+  tb.addEventListener("click",function(){setTheme(root.getAttribute("data-theme")!=="dark")});
+})();
+</script>
+</body>
+</html>
