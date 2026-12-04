@@ -17,10 +17,10 @@ The leading indicator is median reassignment-to-Seen under 2 min, down from 8–
 - **Expected outcome the behaviour change you expect, from your M3 hypothesis:** Coordinators finish coordination inside the platform instead of WhatsApp and re-entry. That cuts daily manual-workaround time from 31 to about 20 min, which should lift NPS and reduce churn. For this feature, reassignments reach the driver in under 2 min.
 - **Primary success metric the one number that defines success, from M3:** Daily manual-workaround time per coordinator: 31 → 20 min (−35%). The 20 min is the midpoint between today and the 9-min baseline.
 - **Baseline rate today's rate of your primary metric, from your M3 data:** 31 min per coordinator per day, up from about 9 min two years ago (3.4×). Feature-level baseline: reassignment-to-driver-seen takes 8–15 min.
-- **Guardrail metric & boundary what must not break, and how far it can move before you investigate:** Live Dispatch Board usage (91%), Route Optimizer usage (85%) and Core Dispatch CSAT (4.1) must not drop
+- **Guardrail metric & boundary what must not break, and how far it can move before you investigate:** Live Dispatch Board usage (91%), Route Optimizer usage (85%) and Core Dispatch CSAT (4.1) must not drop. Boundary: the variant arm's Live Dispatch Board usage must not fall below 89% (a 2-point drop from 91%), compared against the control arm; below that we stop and investigate.
 - **Minimum Detectable Effect (MDE) the smallest improvement worth shipping, your floor:** 15% reduction in daily manual-workaround time, so 31 → about 26.4 min (−4.6 min)
 - **Sample size per arm use the calculator in the builder, baseline + MDE:** 62 coordinators per arm
-- **Traffic split & test duration 50/50 standard · cover ≥ 2 weekly cycles:** 50/50, randomized by dispatcher, not by individual reassignment
+- **Traffic split & test duration 50/50 standard · cover ≥ 2 weekly cycles:** 50/50, randomized by dispatcher, not by individual reassignment. Duration: 4 weeks, covering 4 weekly night-shift cycles (minimum 2), with the read fixed at the end of week 4.
 - **Significance threshold p < 0.05 is standard, explain any deviation:** p < 0.05 two-sided, with 80% power. No deviation.
 
 ## Define your control and variant
@@ -56,16 +56,16 @@ Compliance checklist (B1a): It is also a "Now" item, so it must stay off in both
 Other roadmap items: Shift Handoff Wizard (B3), Step Progress Indicator, AI ETA display, report auto-fill, mobile dashboard and training stay out of both arms.
 Route Optimizer, scheduling and reassignment logic: The route change itself and its saving behavior are the same in both arms. Only the notification and status differ.
 Other notifications and onboarding: Existing alerts, onboarding and training content are unchanged. There are no new compliance-flag alerts, no quiet-hours settings and no AI-generated text.
-Accounts and time: Both arms come from the same 3 pilot accounts, over the same 4 weeks and the same night shifts. Randomize by dispatcher (about 31 each, 62 total), not by reassignment.
+Accounts and time: Both arms come from the same 3 pilot accounts, over the same 4 weeks and the same night shifts. Randomize by dispatcher (62 each, 124 total), not by reassignment.
 Measurement: The same CS-lead time-study and the same definition of "seen" in both arms. Note that the control arm has no Seen timestamp, so its baseline must come from the CS-lead time-study, not from the event log.
 
 ## Formalize your hypothesis & shipping criteria
 - **Your hypothesis (filled in):** I believe that Driver Alert Notifications v1 (a push alert to the driver on every confirmed route reassignment, with Sent → Delivered → Seen status shown in the confirmation) for night-shift fleet dispatchers (coordinators) at mid-size 3PLs will result in coordinators finishing route changes inside the platform instead of repeating them in WhatsApp, as measured by a 35% reduction in daily manual-workaround time per coordinator (31 → about 20 min) within 4 weeks. We will protect Live Dispatch Board usage (91%), alongside Route Optimizer usage (85%) and Core Dispatch CSAT (4.1) throughout the test.
-- **Your shipping criteria (filled in):** We will SHIP if daily manual-workaround time per coordinator improves by ≥ 15% (about 4.6 min, from 31 to ≤ 26.4) at p < 0.05 (two-sided, 80% power, 31 coordinators per arm, 62 total) and Live Dispatch Board usage does not fall below 89% (a 2-point drop from 91%) after 4 weeks.
+- **Your shipping criteria (filled in):** We will SHIP if daily manual-workaround time per coordinator improves by ≥ 15% (about 4.6 min, from 31 to ≤ 26.4) at p < 0.05 (two-sided, 80% power, 62 coordinators per arm, 124 total) and Live Dispatch Board usage does not fall below 89% (a 2-point drop from 91%) after 4 weeks.
 
 We will ITERATE if direction is positive but lift is below the 15% MDE.
 
 We will KILL if the primary metric shows no improvement or moves negatively.
 
 The read date is fixed at the end of week 4, no results reviewed before this date.
-- **Hardest parameter to define, and did it change your hypothesis? quick debrief:** The hardest parameter was the guardrail boundary. Your files named the guardrails (91%, 85%, 4.1) but never said how far one can move before you act. M3 treated any drop as a kill, which is too strict to test, because normal noise would trigger it. I had to choose a tolerance with no data to back it.
+- **Hardest parameter to define, and did it change your hypothesis? quick debrief:** The hardest parameter was the guardrail boundary. My M3 files named the guardrails (91%, 85%, 4.1) but never said how far one can move before you act. M3 treated any drop as a kill, which is too strict to test, because normal noise would trigger it. I had to choose a tolerance with no data to back it, and the narrower B6 feature also made me lower the ship floor to 15% from the 35% target.
